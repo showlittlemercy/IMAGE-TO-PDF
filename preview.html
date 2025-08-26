@@ -1,0 +1,391 @@
+<!-- =======================
+FILE: preview.html (Page 2)
+Purpose: Review pages and export all selected images into a full‑page PDF.
+======================= -->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>IMAGE TO PDF — Preview & Download</title>
+    <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Inter:wght@300;400;600;800&display=swap"
+        rel="stylesheet" />
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --bg: #07070a;
+            --panel: #0e0e14;
+            --card: #101018;
+            --ink: #e7f5ff;
+            --muted: #b6c2cf;
+            --violet: #8a2be2;
+            --acid: #00ffa5;
+            --cyan: #00d9ff;
+            --ring: rgba(138, 43, 226, .35);
+            --glow: 0 0 32px rgba(138, 43, 226, .35), 0 0 72px rgba(0, 217, 255, .15);
+        }
+
+        * {
+            box-sizing: border-box
+        }
+
+        body {
+            margin: 0;
+            background: radial-gradient(1200px 1200px at 10% -10%, rgba(0, 217, 255, .12), transparent 50%),
+                radial-gradient(900px 900px at 110% 10%, rgba(138, 43, 226, .12), transparent 50%), #07070a;
+            color: var(--ink);
+            font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+        }
+
+        header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            background: linear-gradient(180deg, rgba(7, 7, 10, .9), rgba(7, 7, 10, .55) 70%, transparent);
+            backdrop-filter: saturate(150%) blur(8px);
+            border-bottom: 1px solid rgba(138, 43, 226, .25)
+        }
+
+        .wrap {
+            max-width: 1180px;
+            margin: 0 auto;
+            padding: 18px 20px
+        }
+
+        .glitch-title {
+            font-family: 'Audiowide', system-ui;
+            letter-spacing: .5px;
+            font-size: clamp(28px, 3.6vw, 44px);
+            position: relative;
+            display: inline-block
+        }
+
+        .glitch-title::before,
+        .glitch-title::after {
+            content: attr(data-text);
+            position: absolute;
+            left: 0;
+            top: 0;
+            mix-blend-mode: screen;
+            filter: blur(.6px);
+            opacity: .9
+        }
+
+        .glitch-title::before {
+            transform: translate(1px, -1px);
+            color: var(--violet)
+        }
+
+        .glitch-title::after {
+            transform: translate(-1px, 1px);
+            color: var(--cyan)
+        }
+
+        .bar {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between
+        }
+
+        .btn {
+            appearance: none;
+            border: none;
+            border-radius: 14px;
+            padding: 12px 16px;
+            font-weight: 700;
+            letter-spacing: .3px;
+            color: var(--ink);
+            background: linear-gradient(180deg, rgba(0, 217, 255, .22), rgba(138, 43, 226, .22));
+            border: 1px solid rgba(0, 217, 255, .35);
+            box-shadow: var(--glow);
+            cursor: pointer;
+            transition: transform .04s ease, filter .15s ease
+        }
+
+        .btn:hover {
+            filter: brightness(1.08)
+        }
+
+        .btn:active {
+            transform: translateY(1px)
+        }
+
+        .btn.secondary {
+            background: linear-gradient(180deg, rgba(138, 43, 226, .12), rgba(0, 0, 0, .12));
+            border-color: rgba(138, 43, 226, .35)
+        }
+
+        .btn.acid {
+            background: linear-gradient(180deg, rgba(0, 255, 165, .16), rgba(0, 0, 0, .16));
+            border-color: rgba(0, 255, 165, .4)
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 22px;
+            padding: 20px
+        }
+
+        @media (min-width:1080px) {
+            .layout {
+                grid-template-columns: 340px 1fr
+            }
+        }
+
+        .panel {
+            background: linear-gradient(180deg, rgba(16, 16, 24, .66), rgba(10, 10, 16, .66));
+            border: 1px solid rgba(138, 43, 226, .25);
+            border-radius: 22px;
+            box-shadow: var(--glow)
+        }
+
+        .panel h3 {
+            margin: 18px 18px 0
+        }
+
+        .list {
+            display: grid;
+            gap: 14px;
+            padding: 16px
+        }
+
+        .page {
+            position: relative;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, .06);
+            background: var(--card);
+            overflow: hidden;
+            cursor: grab
+        }
+
+        .page.dragging {
+            opacity: .7;
+            transform: scale(.99)
+        }
+
+        .page .tag {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 217, 255, .15);
+            padding: 4px 8px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 12px
+        }
+
+        .page img {
+            display: block;
+            width: 100%;
+            height: 260px;
+            object-fit: cover;
+            background: #0a0a0f
+        }
+
+        .page .ops {
+            display: flex;
+            gap: 6px;
+            position: absolute;
+            right: 10px;
+            top: 10px
+        }
+
+        .page .ops button {
+            font-size: 12px;
+            padding: 6px 8px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, .15);
+            background: rgba(0, 0, 0, .3);
+            color: #fff;
+            cursor: pointer
+        }
+
+        .canvasPreview {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 18px;
+            padding: 18px
+        }
+
+        .sheet {
+            aspect-ratio: 210 / 297;
+            background: linear-gradient(180deg, rgba(0, 0, 0, .25), rgba(0, 0, 0, .35));
+            border: 1px solid rgba(255, 255, 255, .08);
+            border-radius: 16px;
+            overflow: hidden;
+            position: relative
+        }
+
+        .sheet img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover
+        }
+
+        footer {
+            margin-top: 10px;
+            padding: 22px;
+            color: var(--muted);
+            font-size: 13px;
+            border-top: 1px solid rgba(138, 43, 226, .25)
+        }
+    </style>
+</head>
+
+<body>
+    <header>
+        <div class="wrap bar">
+            <div class="glitch-title" data-text="IMAGE TO PDF">IMAGE TO PDF</div>
+            <div style="display:flex; gap:10px; align-items:center">
+                <a class="btn secondary" href="index.html">← Add/Change Images</a>
+                <button class="btn acid" id="downloadBtn" type="button">Download PDF</button>
+            </div>
+        </div>
+    </header>
+
+    <main class="wrap">
+        <div class="layout">
+            <aside class="panel">
+                <h3 style="margin-bottom:6px">Pages</h3>
+                <div class="list" id="list" aria-live="polite"></div>
+            </aside>
+
+            <section class="panel">
+                <h3 style="margin-bottom:6px">Full‑Page Preview (A4)</h3>
+                <div class="canvasPreview" id="grid"></div>
+            </section>
+        </div>
+
+        <footer>
+            <div><strong>Creator:</strong> Priyanshu · <a href="mailto:showlittlemercy@gmail.com"
+                    style="color:var(--cyan)">showlittlemercy@gmail.com</a></div>
+            <div style="margin-top:6px; color:var(--muted)">“Hey it's me Priyanshu. I'm the author and the creator of
+                this website. I have faced many problems regarding exporting the images to PDF, so to solve my own
+                problem I created this website. I hope this solves your problem as well. If you want any advanced
+                features, please email me — I will help you no matter what. Thank you.”</div>
+        </footer>
+    </main>
+
+    <script>
+        const storeKey = 'plaguepdf_images_v1';
+        let items = [];
+
+        const list = document.getElementById('list');
+        const grid = document.getElementById('grid');
+        const downloadBtn = document.getElementById('downloadBtn');
+
+        function load() { try { const raw = sessionStorage.getItem(storeKey); if (raw) { items = JSON.parse(raw) || []; } } catch (e) { } }
+
+        function buildUI() {
+            list.innerHTML = ''; grid.innerHTML = '';
+            items.forEach((it, idx) => {
+                // Left: sortable list
+                const page = document.createElement('div'); page.className = 'page'; page.draggable = true;
+                page.dataset.index = idx;
+                page.innerHTML = `<span class="tag">#${idx + 1}</span>
+                          <div class="ops">
+                            <button data-op="up">↑</button>
+                            <button data-op="down">↓</button>
+                            <button data-op="remove" title="Remove">✕</button>
+                          </div>`;
+                const img = document.createElement('img'); img.src = it.dataUrl; img.alt = it.name; page.appendChild(img);
+                list.appendChild(page);
+
+                // Right: sheets (A4 aspect ratio mock)
+                const sheet = document.createElement('div'); sheet.className = 'sheet';
+                const simg = document.createElement('img'); simg.src = it.dataUrl; simg.alt = it.name; sheet.appendChild(simg);
+                grid.appendChild(sheet);
+            });
+        }
+
+        function move(from, to) { if (to < 0 || to >= items.length) return; const [sp] = items.splice(from, 1); items.splice(to, 0, sp); persist(); buildUI(); }
+        function removeAt(i) { items.splice(i, 1); persist(); buildUI(); }
+        function persist() { sessionStorage.setItem(storeKey, JSON.stringify(items)); }
+
+        // Button ops
+        list.addEventListener('click', (e) => {
+            const btn = e.target.closest('button'); if (!btn) return;
+            const host = e.target.closest('.page'); const i = Number(host.dataset.index);
+            const op = btn.dataset.op;
+            if (op === 'up') move(i, i - 1);
+            if (op === 'down') move(i, i + 1);
+            if (op === 'remove') removeAt(i);
+        });
+
+        // Drag sort (native)
+        let dragIndex = null;
+        list.addEventListener('dragstart', e => { const box = e.target.closest('.page'); if (!box) return; dragIndex = Number(box.dataset.index); box.classList.add('dragging'); })
+        list.addEventListener('dragend', e => { const box = e.target.closest('.page'); if (box) box.classList.remove('dragging'); dragIndex = null; buildUI(); })
+        list.addEventListener('dragover', e => {
+            e.preventDefault(); const box = e.target.closest('.page'); if (!box) return;
+            const over = Number(box.dataset.index); if (over === dragIndex) return;
+            move(dragIndex, over); dragIndex = over;
+        });
+
+        // Convert an image dataURL to a normalized PNG dataURL via canvas (helps EXIF/orientation issues)
+        async function normalizeDataURL(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image(); img.onload = () => {
+                    const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+                    const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0);
+                    resolve(c.toDataURL('image/png', 1.0));
+                }; img.src = dataUrl;
+            });
+        }
+
+        // Compute cover sizing: scale image so it covers the full page; center and crop overflow
+        function computeCoverPlacement(imgW, imgH, pageW, pageH) {
+            const imgRatio = imgW / imgH; const pageRatio = pageW / pageH;
+            let w, h, x, y;
+            if (imgRatio > pageRatio) { // image wider → fit by height
+                h = pageH; w = h * imgRatio; x = (pageW - w) / 2; y = 0;
+            } else { // image taller → fit by width
+                w = pageW; h = w / imgRatio; x = 0; y = (pageH - h) / 2;
+            }
+            return { x, y, w, h };
+        }
+
+        async function downloadPDF() {
+            if (!items.length) { alert('No images found. Go back and add some.'); return; }
+            const { jsPDF } = window.jspdf;
+
+            // Prepare first page orientation based on first image aspect
+            const meta0 = await getImageMeta(items[0].dataUrl);
+            let orientation = meta0.w >= meta0.h ? 'l' : 'p';
+            let doc = new jsPDF({ orientation, unit: 'mm', format: 'a4', compress: true });
+
+            for (let i = 0; i < items.length; i++) {
+                const raw = items[i].dataUrl;
+                const norm = await normalizeDataURL(raw);
+                const meta = await getImageMeta(norm);
+                const page = doc.internal.pageSize; const pageW = page.getWidth(); const pageH = page.getHeight();
+
+                // For subsequent pages, adjust orientation to better match the image
+                if (i > 0) {
+                    const want = meta.w >= meta.h ? 'l' : 'p';
+                    doc.addPage('a4', want);
+                }
+
+                const pos = computeCoverPlacement(meta.w, meta.h, doc.internal.pageSize.getWidth(), doc.internal.pageSize.getHeight());
+                // Draw; allowing x/y to be negative to crop overflow for a true "cover"
+                doc.addImage(norm, 'PNG', pos.x, pos.y, pos.w, pos.h, undefined, 'FAST');
+            }
+            doc.save('PlaguePDF-by-Priyanshu.pdf');
+        }
+
+        function getImageMeta(dataUrl) {
+            return new Promise((resolve) => {
+                const img = new Image(); img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight }); img.src = dataUrl;
+            });
+        }
+
+        load();
+        buildUI();
+        downloadBtn.addEventListener('click', downloadPDF);
+    </script>
+</body>
+
+</html>
